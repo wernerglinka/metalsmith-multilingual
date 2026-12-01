@@ -231,7 +231,7 @@ To enable debug logs, set the `DEBUG` environment variable to `metalsmith-multil
 metalsmith.env('DEBUG', 'metalsmith-multilingual*');
 ```
 
-Alternatively, you can set `DEBUG` to `metalsmith:*` to debug all Metalsmith plugins.
+To see debug output from every plugin whose namespace starts with `metalsmith-`, set `DEBUG` to `metalsmith-*`.
 
 ## CLI Usage
 
