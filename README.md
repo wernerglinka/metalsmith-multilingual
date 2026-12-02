@@ -7,7 +7,6 @@ A Metalsmith plugin that adds internationalization metadata to files based on di
 [![license: MIT][license-badge]][license-url]
 [![coverage][coverage-badge]][coverage-url]
 [![ESM][modules-badge]][npm-url]
-[![AI-assisted development](https://img.shields.io/badge/AI-assisted-blue)](https://github.com/wernerglinka/metalsmith-multilingual/blob/main/CLAUDE.md)
 
 > This Metalsmith plugin is under active development. The API is stable, but breaking changes may occur before reaching 1.0.0.
 
@@ -26,6 +25,8 @@ A Metalsmith plugin that adds internationalization metadata to files based on di
 ```bash
 npm install metalsmith-multilingual
 ```
+
+This package is ESM-only and requires Node >= 22. CommonJS projects on Node 22.12 or newer can still load it, because Node can load ES modules from CommonJS there; the plugin is the `default` property of the loaded module.
 
 ## Usage
 
@@ -71,9 +72,21 @@ Metalsmith(import.meta.dirname)
 | --- | --- | --- | --- |
 | `defaultLocale` | Fallback locale for files not matching any locale path | `String` | `'en'` |
 | `locales` | Array of supported locale codes | `String[]` | `['en', 'de']` |
-| `pathPattern` | Pattern for detecting locale from file path. Must contain `{locale}` | `String` | `'{locale}/**'` |
+| `pathPattern` | Pattern for detecting locale from file path. Must contain `{locale}`. See [Path patterns](#path-patterns) | `String` | `'{locale}/**'` |
 | `alternateKey` | Dot-path to alternate links in frontmatter | `String` | `'seo.alternate'` |
 | `localeLabels` | Map of locale codes to human-readable labels | `Object` | `{ en: 'English', de: 'Deutsch' }` |
+
+The plugin throws when it is created if `locales` is not a non-empty array, if `defaultLocale` is not one of the `locales`, or if `pathPattern` has no `{locale}` placeholder.
+
+### Path patterns
+
+`pathPattern` describes the start of a file path. It may contain three tokens; every other character is matched literally:
+
+- `{locale}` matches one of the configured `locales`
+- `*` matches any characters within one path segment
+- `**` matches any characters, including `/`
+
+The pattern is anchored at the start of the path and open at the end, so `'{locale}/**'` and `'{locale}/'` detect the same files. Examples: `'content/{locale}/**'` for locales below a common folder, `'**.{locale}.md'` for a locale suffix such as `about.de.md`.
 
 ## How It Works
 
@@ -92,7 +105,7 @@ src/
     studio-notizen/erstes-stueck.md  # German studio note
 ```
 
-Files under `de/` get `locale: 'de'`. All other files get the default locale `'en'`. The plugin supports fully translated URL slugs — it does not require matching directory names across languages.
+Files under `de/` get `locale: 'de'`. All other files get the default locale `'en'`. This applies to every file in the build, stylesheets and images included, not only to pages. The plugin supports fully translated URL slugs — it does not require matching directory names across languages.
 
 ### Frontmatter Cross-References
 
@@ -124,7 +137,9 @@ After the plugin runs, each file has:
 | `isDefaultLocale` | `Boolean` | `true` when the file's locale matches `defaultLocale` |
 | `hreflang` | `Array` | Array of `{ lang, url }` objects for all language versions |
 
-The `hreflang` array includes a self-referencing entry, entries for each alternate language from frontmatter, and an `x-default` entry pointing to the default locale URL. This data can be used directly in templates to render `<link rel="alternate" hreflang="...">` tags.
+For a page with alternates, the `hreflang` array holds a self-referencing entry, one entry for each alternate language from frontmatter, and an `x-default` entry pointing to the default locale URL. A page without alternates gets the self-referencing entry only, with no `x-default`. This data can be used directly in templates to render `<link rel="alternate" hreflang="...">` tags.
+
+The self-referencing URL is derived from the file path in permalink form: the extension is dropped and a trailing slash added, so `de/werke/2026.03.002.md` becomes `/de/werke/2026.03.002/`. A site that does not use permalink-style URLs has to build that entry itself. An alternate listed for the page's own locale is ignored, as is any alternate whose value is not a non-empty string.
 
 Example `hreflang` output for the English homepage:
 
@@ -172,11 +187,11 @@ Using the global `multilingual` metadata together with the per-file `hreflang` d
 ```njk
 <nav aria-label="Language">
   <ul>
-    {% for locale in multilingual.locales %}
-      {% set target = hreflang | selectattr('lang', 'equalto', locale.code) | first %}
+    {% for item in multilingual.locales %}
+      {% set target = hreflang | selectattr('lang', 'equalto', item.code) | first %}
       <li>
-        <a href="{{ target.url }}" {% if locale.code == page.locale %}aria-current="true"{% endif %}>
-          {{ locale.label }}
+        <a href="{{ target.url }}" {% if item.code == locale %}aria-current="true"{% endif %}>
+          {{ item.label }}
         </a>
       </li>
     {% endfor %}
@@ -184,9 +199,9 @@ Using the global `multilingual` metadata together with the per-file `hreflang` d
 </nav>
 ```
 
-### Filtering a collection by locale
+### Collections per locale
 
-Combine with `@metalsmith/collections` to render per-locale index pages by filtering on the `locale` property added by this plugin:
+Combine with `@metalsmith/collections` to build one collection per language. Because the languages live in separate directories, a path pattern per collection is enough; the `locale` property this plugin adds is then available on every collection member for use in templates:
 
 ```js
 import Metalsmith from 'metalsmith';
@@ -267,7 +282,7 @@ Portions of this project were developed with the assistance of AI tools includin
 - Assist with documentation
 - Troubleshoot bugs and explore alternative approaches
 
-All AI-assisted code has been reviewed and tested to ensure it meets project standards. See the included [CLAUDE.md](CLAUDE.md) for more details.
+All AI-assisted code has been reviewed and tested to ensure it meets project standards.
 
 [npm-badge]: https://img.shields.io/npm/v/metalsmith-multilingual.svg
 [npm-url]: https://www.npmjs.com/package/metalsmith-multilingual
