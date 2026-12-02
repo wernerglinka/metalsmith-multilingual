@@ -80,3 +80,27 @@ describe('buildHreflang', () => {
     assert.ok(result.find((e) => e.lang === 'x-default'));
   });
 });
+
+describe('buildHreflang with untidy alternate data', () => {
+  it('should not emit a second entry for the page own locale', () => {
+    const result = buildHreflang({ en: '/somewhere-else/', de: '/de/' }, 'en', '/', 'en');
+    assert.deepStrictEqual(result, [
+      { lang: 'en', url: '/' },
+      { lang: 'de', url: '/de/' },
+      { lang: 'x-default', url: '/' }
+    ]);
+  });
+
+  it('should ignore alternates without a URL string', () => {
+    const result = buildHreflang({ de: null, fr: '', it: 42, es: '/es/' }, 'en', '/', 'en');
+    assert.deepStrictEqual(result, [
+      { lang: 'en', url: '/' },
+      { lang: 'es', url: '/es/' },
+      { lang: 'x-default', url: '/' }
+    ]);
+  });
+
+  it('should return only the self entry when no usable alternate remains', () => {
+    assert.deepStrictEqual(buildHreflang({ en: '/' }, 'en', '/', 'en'), [{ lang: 'en', url: '/' }]);
+  });
+});

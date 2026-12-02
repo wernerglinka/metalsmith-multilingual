@@ -2,6 +2,36 @@ import assert from 'node:assert';
 import { describe, it } from 'node:test';
 import { compilePathPattern, detectLocale } from '../../src/utils/locale-detector.js';
 
+describe('compilePathPattern with other patterns', () => {
+  it('should treat literal characters in the pattern literally', () => {
+    const pattern = compilePathPattern('site.v2/{locale}/**', ['en', 'de']);
+    assert.strictEqual(detectLocale('site.v2/de/page.md', pattern, 'en'), 'de');
+    assert.strictEqual(detectLocale('sitexv2/de/page.md', pattern, 'en'), 'en', 'the dot is not a wildcard');
+  });
+
+  it('should let a single star match one path segment only', () => {
+    const pattern = compilePathPattern('*/{locale}/**', ['en', 'de']);
+    assert.strictEqual(detectLocale('content/de/page.md', pattern, 'en'), 'de');
+    assert.strictEqual(detectLocale('a/b/de/page.md', pattern, 'en'), 'en');
+  });
+
+  it('should let a double star match across path segments', () => {
+    const pattern = compilePathPattern('**/{locale}/page.md', ['en', 'de']);
+    assert.strictEqual(detectLocale('a/b/de/page.md', pattern, 'en'), 'de');
+  });
+
+  it('should prefer the longer of two locale codes sharing a prefix', () => {
+    const pattern = compilePathPattern('{locale}-site/**', ['en', 'en-US']);
+    assert.strictEqual(detectLocale('en-US-site/page.md', pattern, 'en'), 'en-US');
+  });
+
+  it('should support the locale as a file name suffix', () => {
+    const pattern = compilePathPattern('**.{locale}.md', ['en', 'de']);
+    assert.strictEqual(detectLocale('works/piece.de.md', pattern, 'en'), 'de');
+    assert.strictEqual(detectLocale('works/piece.md', pattern, 'en'), 'en');
+  });
+});
+
 describe('compilePathPattern', () => {
   it('should produce a regex that matches locale prefixes', () => {
     const pattern = compilePathPattern('{locale}/**', ['en', 'de']);

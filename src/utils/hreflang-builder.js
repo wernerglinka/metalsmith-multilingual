@@ -44,7 +44,12 @@ function buildHreflang(alternateData, selfLocale, selfUrl, defaultLocale) {
     return [self];
   }
 
-  const alternateEntries = Object.entries(alternateData);
+  // The page's own locale always comes from its path. An alternate listed
+  // for that same locale would give two entries for one language, which is
+  // invalid hreflang, so it is dropped, as is any entry without a URL string.
+  const alternateEntries = Object.entries(alternateData).filter(
+    ([lang, url]) => lang !== selfLocale && typeof url === 'string' && url.length > 0
+  );
 
   if (alternateEntries.length === 0) {
     return [self];
